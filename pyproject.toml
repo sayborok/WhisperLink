@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whisperlink"
+version = "0.2.0"
+description = "Near-ultrasonic acoustic data transfer using standard speakers and microphones."
+readme = "README.md"
+requires-python = ">=3.10"
+keywords = [
+    "ultrasonic",
+    "acoustic-modem",
+    "fsk",
+    "dsp",
+    "reed-solomon",
+    "air-gap",
+    "data-transfer",
+    "audio",
+    "encryption",
+]
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "sounddevice>=0.4.6",
+    "reedsolo>=1.7",
+    "cryptography>=42.0",
+]
+
+[project.scripts]
+whisperlink = "fantooth.cli:main"
+fantooth = "fantooth.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["fantooth*"]
