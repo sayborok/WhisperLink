@@ -17,14 +17,51 @@ from .protocol import (
 )
 
 
-def _play_frames(frames: list[Frame], config: ModemConfig, gap_seconds: float = 0.15) -> None:
+def list_audio_devices() -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
+    inputs: list[tuple[int, str]] = []
+    outputs: list[tuple[int, str]] = []
+    for idx, dev in enumerate(sd.query_devices()):
+        name = f"[{idx}] {dev['name']}"
+        if dev["max_input_channels"] > 0:
+            inputs.append((idx, name))
+        if dev["max_output_channels"] > 0:
+            outputs.append((idx, name))
+    return inputs, outputs
+
+
+def check_microphone(
+    device: int | None = None,
+    sample_rate: int = 48000,
+    duration: float = 0.25,
+) -> tuple[bool, str, float]:
+    try:
+        n = int(sample_rate * duration)
+        rec = sd.rec(n, samplerate=sample_rate, channels=1, dtype="float32", device=device, blocking=True)
+        peak = float(np.max(np.abs(rec))) if len(rec) else 0.0
+        if peak < 1e-6:
+            return True, "Microphone accessible (very quiet / muted?)", peak
+        return True, f"Microphone OK (peak {peak:.3f})", peak
+    except Exception as exc:
+        return False, f"Microphone access failed: {exc}", 0.0
+
+
+def _play_frames(
+    frames: list[Frame],
+    config: ModemConfig,
+    gap_seconds: float = 0.15,
+    output_device: int | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
     pad = np.zeros(int(config.sample_rate * 0.1), dtype=np.float32)
     gap = np.zeros(int(config.sample_rate * gap_seconds), dtype=np.float32)
+    total = len(frames)
 
     for idx, frame in enumerate(frames):
+        if on_progress:
+            on_progress(idx + 1, total)
         wave = modulate_bytes(encode_frame(frame, config), config)
-        chunk = np.concatenate([pad, wave, pad if idx == len(frames) - 1 else gap])
-        sd.play(chunk, samplerate=config.sample_rate, blocking=True)
+        chunk = np.concatenate([pad, wave, pad if idx == total - 1 else gap])
+        sd.play(chunk, samplerate=config.sample_rate, device=output_device, blocking=True)
 
 
 def build_frames(
@@ -65,10 +102,12 @@ def send_bytes(
     *,
     compress: bool = True,
     passphrase: str | None = None,
+    output_device: int | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> int:
     cfg = config or ModemConfig()
     frames = build_frames(payload, compress=compress, passphrase=passphrase)
-    _play_frames(frames, cfg)
+    _play_frames(frames, cfg, output_device=output_device, on_progress=on_progress)
     return len(frames)
 
 
@@ -78,6 +117,8 @@ def send_file(
     *,
     compress: bool = True,
     passphrase: str | None = None,
+    output_device: int | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
 ) -> int:
     cfg = config or ModemConfig()
     name_bytes = path.name.encode("utf-8")
@@ -85,7 +126,7 @@ def send_file(
         raise ValueError("Filename too long")
     blob = bytes([len(name_bytes)]) + name_bytes + path.read_bytes()
     frames = build_frames(blob, compress=compress, passphrase=passphrase, is_file=True)
-    _play_frames(frames, cfg)
+    _play_frames(frames, cfg, output_device=output_device, on_progress=on_progress)
     return len(frames)
 
 
@@ -105,7 +146,9 @@ def listen_continuous(
     window_seconds: float = 8.0,
     check_interval: float = 0.4,
     on_chunk: Callable[[int, int], None] | None = None,
+    on_level: Callable[[float], None] | None = None,
     stop_event: threading.Event | None = None,
+    input_device: int | None = None,
 ) -> None:
     cfg = config or ModemConfig()
     max_samples = int(cfg.sample_rate * window_seconds)
@@ -119,6 +162,9 @@ def listen_continuous(
     def callback(indata: np.ndarray, frames: int, _time, _status) -> None:
         nonlocal buf, since_check
         mono = indata[:, 0].copy()
+        if on_level:
+            rms = float(np.sqrt(np.mean(mono * mono))) if len(mono) else 0.0
+            on_level(rms)
         buf = np.concatenate([buf, mono])
         if len(buf) > max_samples:
             buf = buf[-max_samples:]
@@ -128,6 +174,7 @@ def listen_continuous(
         samplerate=cfg.sample_rate,
         channels=1,
         dtype="float32",
+        device=input_device,
         callback=callback,
     ):
         while stop_event is None or not stop_event.is_set():
@@ -187,6 +234,8 @@ def calibrate(
     ),
     tone_duration: float = 0.25,
     config: ModemConfig | None = None,
+    input_device: int | None = None,
+    output_device: int | None = None,
 ) -> list[tuple[float, float]]:
     cfg = config or ModemConfig()
     n = int(cfg.sample_rate * tone_duration)
@@ -194,13 +243,26 @@ def calibrate(
     fade_len = min(int(cfg.sample_rate * 0.015), n // 4)
     fade = 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, fade_len)))
 
+    device_arg = (
+        (input_device, output_device)
+        if input_device is not None or output_device is not None
+        else None
+    )
+
     results: list[tuple[float, float]] = []
     for freq in frequencies:
         tone = (np.sin(2.0 * np.pi * freq * t) * cfg.amplitude).astype(np.float32)
         tone[:fade_len] *= fade
         tone[-fade_len:] *= fade[::-1]
 
-        rec = sd.playrec(tone, samplerate=cfg.sample_rate, channels=1, dtype="float32", blocking=True)
+        rec = sd.playrec(
+            tone,
+            samplerate=cfg.sample_rate,
+            channels=1,
+            dtype="float32",
+            device=device_arg,
+            blocking=True,
+        )
         mono = rec[:, 0].astype(np.float64)
         trim = n // 5
         seg = mono[trim:-trim]
