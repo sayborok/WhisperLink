@@ -1,4 +1,9 @@
-from fantooth.cli import main
+import sys
+
+from fantooth.cli import main as cli_main
+from fantooth.gui import launch_gui
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if len(sys.argv) > 1:
+        raise SystemExit(cli_main())
+    raise SystemExit(launch_gui())

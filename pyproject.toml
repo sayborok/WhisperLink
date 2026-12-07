@@ -29,6 +29,7 @@ dependencies = [
 
 [project.scripts]
 whisperlink = "fantooth.cli:main"
+whisperlink-gui = "fantooth.gui:launch_gui"
 fantooth = "fantooth.cli:main"
 
 [tool.setuptools.packages.find]

@@ -1,4 +1,5 @@
 import math
+import threading
 from collections.abc import Callable
 from pathlib import Path
 
@@ -104,6 +105,7 @@ def listen_continuous(
     window_seconds: float = 8.0,
     check_interval: float = 0.4,
     on_chunk: Callable[[int, int], None] | None = None,
+    stop_event: threading.Event | None = None,
 ) -> None:
     cfg = config or ModemConfig()
     max_samples = int(cfg.sample_rate * window_seconds)
@@ -128,8 +130,10 @@ def listen_continuous(
         dtype="float32",
         callback=callback,
     ):
-        while True:
+        while stop_event is None or not stop_event.is_set():
             sd.sleep(int(check_interval * 1000))
+            if stop_event is not None and stop_event.is_set():
+                break
             if since_check < step_samples or len(buf) < cfg.chirp_samples + cfg.samples_per_symbol * 16:
                 continue
             since_check = 0
