@@ -12,6 +12,10 @@ python -m venv .venv
 pip install -e .
 ```
 
+## Quick Start (Windows)
+
+Double-click `receiver.bat` on the receiving PC and `sender.bat` on the transmitting PC. Both scripts automatically create `.venv` and install dependencies on first run.
+
 ## Usage
 
 Check how well your speaker and microphone respond in the 17.5–20.5 kHz range:
