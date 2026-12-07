@@ -18,14 +18,31 @@ from .protocol import (
 
 
 def list_audio_devices() -> tuple[list[tuple[int, str]], list[tuple[int, str]]]:
+    hostapis = sd.query_hostapis()
+    preferred_api: int | None = None
+    for api_idx, api in enumerate(hostapis):
+        if "WASAPI" in api["name"].upper():
+            preferred_api = api_idx
+            break
+    if preferred_api is None:
+        preferred_api = sd.default.hostapi
+
     inputs: list[tuple[int, str]] = []
     outputs: list[tuple[int, str]] = []
+    seen_in: set[str] = set()
+    seen_out: set[str] = set()
+
     for idx, dev in enumerate(sd.query_devices()):
-        name = f"[{idx}] {dev['name']}"
-        if dev["max_input_channels"] > 0:
-            inputs.append((idx, name))
-        if dev["max_output_channels"] > 0:
-            outputs.append((idx, name))
+        if preferred_api is not None and dev["hostapi"] != preferred_api:
+            continue
+        clean_name = dev["name"].strip()
+        label = f"{clean_name} (#{idx})"
+        if dev["max_input_channels"] > 0 and clean_name not in seen_in:
+            seen_in.add(clean_name)
+            inputs.append((idx, label))
+        if dev["max_output_channels"] > 0 and clean_name not in seen_out:
+            seen_out.add(clean_name)
+            outputs.append((idx, label))
     return inputs, outputs
 
 

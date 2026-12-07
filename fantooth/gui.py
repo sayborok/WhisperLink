@@ -106,7 +106,26 @@ class WhisperLinkApp:
         )
 
         style.configure("TCheckbutton", background=CARD, foreground=FG)
-        style.configure("TCombobox", fieldbackground=INPUT_BG, background=CARD, foreground=FG)
+        style.configure(
+            "TCombobox",
+            fieldbackground=INPUT_BG,
+            background=BORDER,
+            foreground=FG,
+            arrowcolor=FG,
+            selectbackground=ACCENT,
+            selectforeground="#ffffff",
+        )
+        style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", INPUT_BG), ("disabled", CARD)],
+            foreground=[("readonly", FG), ("disabled", MUTED)],
+            selectbackground=[("readonly", INPUT_BG)],
+            selectforeground=[("readonly", FG)],
+        )
+        self.root.option_add("*TCombobox*Listbox.background", INPUT_BG)
+        self.root.option_add("*TCombobox*Listbox.foreground", FG)
+        self.root.option_add("*TCombobox*Listbox.selectBackground", ACCENT)
+        self.root.option_add("*TCombobox*Listbox.selectForeground", "#ffffff")
         style.configure("TEntry", fieldbackground=INPUT_BG, foreground=FG, insertcolor=FG)
         style.configure("Horizontal.TScale", background=CARD, troughcolor=INPUT_BG)
         style.configure(
@@ -215,36 +234,38 @@ class WhisperLinkApp:
         row1 = ttk.Frame(bar, style="Card.TFrame")
         row1.pack(fill="x")
 
-        ttk.Label(row1, text="Mic:", style="Card.TLabel").pack(side="left")
+        ttk.Label(row1, text="Microphone:", style="Card.TLabel", width=11).pack(side="left")
         self.in_dev_var = tk.StringVar(value="System Default")
-        self.in_dev_combo = ttk.Combobox(row1, textvariable=self.in_dev_var, state="readonly", width=28)
-        self.in_dev_combo.pack(side="left", padx=(6, 12))
-
-        ttk.Label(row1, text="Speaker:", style="Card.TLabel").pack(side="left")
-        self.out_dev_var = tk.StringVar(value="System Default")
-        self.out_dev_combo = ttk.Combobox(row1, textvariable=self.out_dev_var, state="readonly", width=28)
-        self.out_dev_combo.pack(side="left", padx=(6, 10))
-
+        self.in_dev_combo = ttk.Combobox(row1, textvariable=self.in_dev_var, state="readonly")
+        self.in_dev_combo.pack(side="left", fill="x", expand=True, padx=(4, 8))
         ttk.Button(
             row1, text="Refresh", style="Secondary.TButton", command=self._refresh_devices
         ).pack(side="left")
 
         row2 = ttk.Frame(bar, style="Card.TFrame")
-        row2.pack(fill="x", pady=(8, 0))
+        row2.pack(fill="x", pady=(6, 0))
+
+        ttk.Label(row2, text="Speaker:", style="Card.TLabel", width=11).pack(side="left")
+        self.out_dev_var = tk.StringVar(value="System Default")
+        self.out_dev_combo = ttk.Combobox(row2, textvariable=self.out_dev_var, state="readonly")
+        self.out_dev_combo.pack(side="left", fill="x", expand=True, padx=(4, 0))
+
+        row3 = ttk.Frame(bar, style="Card.TFrame")
+        row3.pack(fill="x", pady=(8, 0))
 
         ttk.Button(
-            row2, text="Test Microphone", style="Secondary.TButton", command=self._check_mic_async
+            row3, text="Test Microphone", style="Secondary.TButton", command=self._check_mic_async
         ).pack(side="left")
 
         if sys.platform == "win32":
             ttk.Button(
-                row2,
+                row3,
                 text="Mic Privacy Settings",
                 style="Secondary.TButton",
                 command=self._open_mic_privacy,
             ).pack(side="left", padx=(8, 14))
 
-        self.mic_status_label = ttk.Label(row2, text="Checking microphone...", style="Muted.TLabel")
+        self.mic_status_label = ttk.Label(row3, text="Checking microphone...", style="Muted.TLabel")
         self.mic_status_label.pack(side="left")
 
     def _build_send_tab(self) -> None:
