@@ -14,7 +14,9 @@ pip install -e .
 
 ## Quick Start (Windows)
 
-Double-click `receiver.bat` on the receiving PC and `sender.bat` on the transmitting PC. Both scripts automatically create `.venv` and install dependencies on first run.
+- **GUI (recommended):** Double-click `whisperlink.bat` (auto-installs `.venv` on first run and uses signed `pythonw.exe`).
+- **Standalone ZIP:** Download `WhisperLink-win64.zip` from [Releases](https://github.com/sayborok/WhisperLink/releases), extract, and run `whisperlink.exe`.
+- **CLI launchers:** Double-click `receiver.bat` or `sender.bat`.
 
 ## Usage
 
